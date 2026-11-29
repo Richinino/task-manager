@@ -1,0 +1,1 @@
+ALTER TABLE "tasks" ADD COLUMN "auto_complete" boolean DEFAULT false NOT NULL;

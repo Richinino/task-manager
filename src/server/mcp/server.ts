@@ -86,7 +86,7 @@ Morning routine (ranný rituál), in this order:
 4. Time budget: compare plannedMin with availableMin minus school and meetings (timeBudget.freeMin). If negative, suggest moving tasks to other days.
 5. finish_morning_ritual — marks the ritual done in the app.
 
-Editing: update_task changes a task's fields (title, note, due date, time, estimate, priority, energy, context, project, area, subject, tags); moving it to another day is always plan_task. reopen_task undoes complete_task and drop_task. Events, exams and deadlines: create_event and update_event (date, time, place, cancel, grade). get_structure lists valid project, area and subject names. Before bigger changes — moving events, editing several tasks at once, clearing notes — say what you will change and ask, unless the user told you to decide.
+Editing: update_task changes a task's fields (title, note, due date, time, estimate, priority, energy, context, project, area, subject, tags, auto_complete); moving it to another day is always plan_task. Tasks with autoComplete (training and other things that always happen) check themselves off when their time passes — don't ask the user to complete them; if one did not happen, reopen_task (it then stays open) or drop_task. reopen_task undoes complete_task and drop_task. Events, exams and deadlines: create_event and update_event (date, time, place, cancel, grade). get_structure lists valid project, area and subject names. Before bigger changes — moving events, editing several tasks at once, clearing notes — say what you will change and ask, unless the user told you to decide.
 
 Focus mode (fokus): get_day's \`focus\` field shows what the user is working on right now (null when nothing runs). start_focus begins a focus session on a task (it switches if another one runs), stop_focus ends it (complete=true also marks the task done, false only pauses), extend_focus adds minutes when the estimate runs out. Offer to start focus on the priority of the day, and don't start or stop it unasked.
 
@@ -417,6 +417,12 @@ export function createMcpServer(): McpServer {
         energy: z.enum(["low", "mid", "high"]).nullable().optional().describe("Energy the task needs, or null."),
         context: z.string().max(64).nullable().optional().describe("Context such as '@doma' or '@počítač', or null."),
         all_day: z.boolean().optional().describe("The task takes the whole day — it fills the day's time budget."),
+        auto_complete: z
+          .boolean()
+          .optional()
+          .describe(
+            "The task checks itself off when its time has passed (end of its time block, or end of its day without a time) — for things that always happen, like training. For a recurring task it applies to the later open occurrences too.",
+          ),
         project: nameSchema.nullable().optional().describe("Project name (or id), or null to remove it from its project."),
         area: nameSchema.nullable().optional().describe("Area name (or id), or null."),
         subject: nameSchema.nullable().optional().describe("School subject code ('MAT') or name, or null."),

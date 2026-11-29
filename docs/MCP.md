@@ -44,7 +44,7 @@ opisuje poradie a ponúka aj hotový prompt **ranny-ritual**:
 | `get_structure` | aktívne projekty, oblasti, predmety, štítky a kontexty — platné mená pre úpravy |
 | `capture` | nová úloha zo zápisu rýchleho zachytenia (`zavolať Petrovi zajtra 15:00 !1`) |
 | `plan_task` | naplánovať na deň (a tým vyradiť z inboxu), alebo presunúť na „Niekedy" |
-| `update_task` | upraviť úlohu: názov, poznámka (aj doplniť), termín, čas, odhad, priorita, energia, kontext, celý deň, projekt, oblasť, predmet, štítky |
+| `update_task` | upraviť úlohu: názov, poznámka (aj doplniť), termín, čas, odhad, priorita, energia, kontext, celý deň, odškrtne sa samo (`auto_complete`), projekt, oblasť, predmet, štítky |
 | `drop_task` | zahodiť — úloha ostane v archíve |
 | `complete_task` | odškrtnúť |
 | `reopen_task` | späť: hotovú otvoriť, zahodenú (aj zmazanú) vrátiť |
@@ -68,6 +68,9 @@ naraz, vymazanie poznámky) sa podľa inštrukcií servera najprv spýta.
 
 - **Deň úlohy mení len `plan_task`.** `update_task` deň nemá, aby sa strážca
   odkladov nedal obísť.
+- **Odškrtne sa samo.** Úloha s `autoComplete` (tréning) sa po skončení
+  odškrtne sama — `get_day` to pred prehľadom dorovná, takže Claude sa na ňu
+  nepýta. Keď sa nestala, `reopen_task` ju otvorí a už ostane otvorená.
 - **Mená, nie id.** Projekt, oblasť a predmet Claude posiela menom tak, ako
   ho videl (predmet skratkou `MAT` alebo názvom). Porovnáva sa bez diakritiky
   a veľkosti písmen, ale nič sa nedomýšľa — pri neznámom mene vráti nástroj

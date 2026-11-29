@@ -417,7 +417,12 @@ export function getOverdueTasks(
       */
       eq(tasks.staysOnDay, false),
       or(
-        lt(tasks.plannedDate, asOf),
+        /*
+          Úloha, ktorá sa odškrtne sama, prepadnutá nie je — keď jej deň
+          prejde, je hotová. Kým to automatické kolo nestihne (pár sekúnd po
+          polnoci, okno otvorené cez noc), nemá svietiť ako dlh.
+        */
+        and(lt(tasks.plannedDate, asOf), eq(tasks.autoComplete, false)),
         and(isNull(tasks.plannedDate), lt(tasks.dueDate, asOf)),
       ),
     ),
@@ -579,7 +584,7 @@ export async function getCounts(
         where ${tasks.status} not in ('done', 'dropped')
           and ${tasks.staysOnDay} = false
           and (
-            ${tasks.plannedDate} < ${today}
+            (${tasks.plannedDate} < ${today} and ${tasks.autoComplete} = false)
             or (${tasks.plannedDate} is null and ${tasks.dueDate} < ${today})
           )
       ) as int)`,

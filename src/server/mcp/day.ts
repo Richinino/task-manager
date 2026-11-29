@@ -10,7 +10,9 @@ import { addDays, diffDays, minutesIn, startOfWeek, todayIn } from "@/lib/dates"
 import { fullDayMin, remainingDayMin } from "@/lib/day-budget";
 import { ritualPeriod } from "@/lib/rituals";
 import { remainingSchoolMinutes, schoolBreakOn } from "@/lib/school";
+import { getDb } from "@/db";
 import type { CurrentUser } from "@/server/auth-guard";
+import { settleAutoCompletesFor } from "@/server/auto-complete";
 import { getAgendaForRange } from "@/server/queries/agenda";
 import { getDayEvents, meetingMinutes } from "@/server/queries/calendar";
 import { getActiveFocus } from "@/server/queries/focus";
@@ -37,6 +39,13 @@ export async function dayOverview(user: CurrentUser, dateIso?: string) {
   const date = dateIso ?? todayIso;
   const isToday = date === todayIso;
   const period = ritualPeriod("daily_plan", date, weekStartsOn);
+
+  /*
+    Tréning, ktorý už skončil, sa najprv odškrtne — inak by Claude hlásil
+    ako otvorené niečo, čo appka o chvíľu sama zavrie. Chyba tu prehľad
+    nezhodí; odškrtnutie dobehne cronom alebo v appke.
+  */
+  await settleAutoCompletesFor(await getDb(), user.id, timezone).catch(() => 0);
 
   const [planned, overdue, morning, events, lessons, breaks, habits, agenda, inbox, activeFocus] =
     await Promise.all([

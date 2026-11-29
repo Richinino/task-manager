@@ -122,6 +122,7 @@ export interface TaskEdit {
   energy?: "low" | "mid" | "high" | null;
   context?: string | null;
   all_day?: boolean;
+  auto_complete?: boolean;
 }
 
 /** Už preložené mená. `undefined` = nemení sa, `null` = odobrať. */
@@ -166,6 +167,7 @@ export function taskPatch(
   if (edit.energy !== undefined) patch.energy = edit.energy;
   if (edit.context !== undefined) patch.context = blank(edit.context)?.trim() ?? null;
   if (edit.all_day !== undefined) patch.allDay = edit.all_day;
+  if (edit.auto_complete !== undefined) patch.autoComplete = edit.auto_complete;
   if (refs.projectId !== undefined) patch.projectId = refs.projectId;
   if (refs.areaId !== undefined) patch.areaId = refs.areaId;
   if (refs.subjectId !== undefined) patch.subjectId = refs.subjectId;

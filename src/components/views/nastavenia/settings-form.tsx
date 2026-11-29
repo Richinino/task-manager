@@ -575,6 +575,7 @@ export function SettingsForm({ settings, pushSetup }: SettingsFormProps) {
                 ["horizont:niekedy", "horizont — den, tyzden, mesiac, niekedy"],
                 ["zaba", "priorita dňa"],
                 ["drzi", "neprenášať do ďalšieho dňa"],
+                ["samo", "odškrtne sa samo, keď prejde jej čas (tréning)"],
               ].map(([znacka, popis]) => (
                 <div key={znacka} className="contents">
                   <dt className="font-mono text-fg">{znacka}</dt>

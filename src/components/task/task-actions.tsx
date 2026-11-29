@@ -13,6 +13,7 @@ import {
   CalendarOff,
   CalendarRange,
   Check,
+  CheckCheck,
   Anchor,
   Archive,
   Ellipsis,
@@ -69,6 +70,7 @@ type Result = { ok: true } | { ok: false; error: string };
 */
 export interface TaskRowPatch {
   staysOnDay?: boolean;
+  autoComplete?: boolean;
   allDay?: boolean;
   priority?: number;
   isFrog?: boolean;
@@ -852,6 +854,26 @@ export function TaskActions({
                   run(
                     { staysOnDay: !task.staysOnDay },
                     () => updateTask(task.id, { staysOnDay: !task.staysOnDay }),
+                    "Nastavenie sa nepodarilo uložiť. Skús to znova.",
+                  )
+                }
+              />
+            ) : null}
+
+            {/*
+              Odškrtne sa samo — tréning sa stane, netreba ho odškrtávať.
+              Tiež len pre úlohu s dňom: bez dňa nemá kedy „prejsť".
+            */}
+            {plannedDate !== null ? (
+              <MenuItem
+                role="menuitemcheckbox"
+                checked={task.autoComplete}
+                icon={<CheckCheck size={14} />}
+                label={task.autoComplete ? "Neodškrtávať samo" : "Odškrtne sa samo"}
+                onSelect={() =>
+                  run(
+                    { autoComplete: !task.autoComplete },
+                    () => updateTask(task.id, { autoComplete: !task.autoComplete }),
                     "Nastavenie sa nepodarilo uložiť. Skús to znova.",
                   )
                 }

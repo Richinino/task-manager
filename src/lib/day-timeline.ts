@@ -68,7 +68,7 @@ export interface DayTimeline {
 }
 
 /** Úloha bez odhadu, ale s pevným časom, zaberie toto. */
-const DEFAULT_FIXED_MIN = 30;
+export const DEFAULT_FIXED_MIN = 30;
 /** Voľné miesto kratšie než toto sa do `gaps` nepočíta. */
 const MIN_GAP_MIN = 5;
 

@@ -38,6 +38,8 @@ import {
   type TaskWithRelations,
 } from "@/server/queries/tasks";
 import { parseRecurrence } from "@/lib/recurrence";
+import { isAutoCompleteDue, type AutoCompleteTask } from "@/lib/auto-complete";
+import { settleAutoCompletesFor } from "@/server/auto-complete";
 import { hasPlace, horizonForDate, visibleStatus } from "@/lib/task-placement";
 import { requireUser } from "@/server/auth-guard";
 import { insertAgendaItem } from "@/server/agenda-write";
@@ -140,6 +142,11 @@ const taskFieldsSchema = z.object({
   */
   staysOnDay: z.boolean().optional(),
   /*
+    Úloha sa odškrtne sama, keď jej čas prejde — tréning sa stane, netreba
+    ho odškrtávať. Kedy presne, rozhoduje `src/lib/auto-complete.ts`.
+  */
+  autoComplete: z.boolean().optional(),
+  /*
     Úloha zaberie celý deň. V rozpočte nezaberá svoj odhad, ale celé okno
     dňa — takže sa na ten deň už nič iné neplánuje.
   */
@@ -199,6 +206,20 @@ function invalid(error: z.ZodError, fallback: string): { ok: false; error: strin
 function fail(error: unknown, message: string): { ok: false; error: string } {
   console.error(`[actions/tasks] ${message}`, error);
   return { ok: false, error: message };
+}
+
+/**
+ * Má sa vrátenej úlohe vypnúť automatické odškrtnutie?
+ *
+ * Áno vtedy, keď ho má a jej čas už prešiel — ďalšie kolo by ju inak
+ * odškrtlo hneď znova. Budúci výskyt (vrátený omylom zahodený tréning na
+ * budúci utorok) si ho nechá.
+ */
+function staysManualAfterReopen(
+  task: AutoCompleteTask & { autoComplete: boolean },
+  timeZone: string,
+): boolean {
+  return task.autoComplete && isAutoCompleteDue(task, timeZone, new Date());
 }
 
 async function loadTask(
@@ -517,6 +538,7 @@ export async function createTask(
       habitId: data.habitId ?? null,
       subjectId: data.subjectId ?? null,
       schoolKind: data.schoolKind ?? null,
+      autoComplete: data.autoComplete ?? false,
       completedAt: status === "done" ? new Date() : null,
     });
 
@@ -1060,6 +1082,7 @@ export async function quickCapture(
           habitId: patch.habitId ?? null,
           isFrog,
           staysOnDay: patch.staysOnDay === true,
+          autoComplete: patch.autoComplete === true,
           agendaItemId: linked?.id ?? null,
         })
         .onConflictDoNothing()
@@ -1265,6 +1288,10 @@ export async function updateTask(
       values.staysOnDay = data.staysOnDay;
       changed.push("staysOnDay");
     }
+    if (data.autoComplete !== undefined && data.autoComplete !== task.autoComplete) {
+      values.autoComplete = data.autoComplete;
+      changed.push("autoComplete");
+    }
     if (data.allDay !== undefined && data.allDay !== task.allDay) {
       values.allDay = data.allDay;
       /*
@@ -1405,6 +1432,23 @@ export async function updateTask(
       }
     }
 
+    /*
+      Otvorená úloha, ktorej čas už prešiel, by ju ďalšie kolo automatického
+      odškrtnutia hneď zavrelo znova. Kto ju otvoril, rozhoduje o nej sám.
+    */
+    const reopening =
+      values.status !== undefined &&
+      values.status !== "done" &&
+      values.status !== "dropped" &&
+      (task.status === "done" || task.status === "dropped");
+    if (
+      reopening &&
+      values.autoComplete === undefined &&
+      staysManualAfterReopen({ ...task, ...values }, user.settings.timezone)
+    ) {
+      values.autoComplete = false;
+    }
+
     if (changed.length === 0 && !didReschedule && statusEvent === null) {
       return { ok: true };
     }
@@ -1414,6 +1458,31 @@ export async function updateTask(
       .update(tasks)
       .set(values)
       .where(and(eq(tasks.id, id), eq(tasks.userId, user.id), isNull(tasks.deletedAt)));
+
+    /*
+      Pri opakovanej úlohe sa „odškrtne sa samo" týka celého reťazca, nie
+      jedného výskytu — tréning je každý utorok rovnaký. Prepíšu sa preto aj
+      otvorené výskyty po tomto; minulé a hotové ostávajú, ako boli.
+    */
+    if (data.autoComplete !== undefined && changed.includes("autoComplete")) {
+      const rootId = recurrenceRootId(task);
+      const date = values.plannedDate !== undefined ? values.plannedDate : task.plannedDate;
+      if ((task.recurrenceRule !== null || task.recurrenceParentId !== null) && date !== null) {
+        await db
+          .update(tasks)
+          .set({ autoComplete: data.autoComplete, updatedAt: new Date() })
+          .where(
+            and(
+              eq(tasks.userId, user.id),
+              isNull(tasks.deletedAt),
+              ne(tasks.id, id),
+              or(eq(tasks.id, rootId), eq(tasks.recurrenceParentId, rootId)),
+              inArray(tasks.status, ["inbox", "todo", "doing", "waiting"]),
+              sql`${tasks.plannedDate} > ${date}`,
+            ),
+          );
+      }
+    }
 
     const events: (typeof taskEvents.$inferInsert)[] = [];
     if (statusEvent) {
@@ -1487,9 +1556,20 @@ export async function toggleTaskDone(
       // Odškrtnutie (vrátane opakovania a ukončenia fokusu) má jedno jadro.
       if (!wasDone) return completeTaskInTx(tx, user.id, task, todayIso);
 
+      /*
+        Vrátený tréning, ktorému už prešiel čas, by ďalšie kolo automatického
+        odškrtnutia hneď zavrelo znova — a „nebol som" by sa nedalo povedať.
+        Tento výskyt sa preto prepne na ručný; ďalšie v reťazci ostávajú.
+      */
+      const manual = staysManualAfterReopen(task, user.settings.timezone);
       await tx
         .update(tasks)
-        .set({ status: nextStatus, completedAt: null, updatedAt: new Date() })
+        .set({
+          status: nextStatus,
+          completedAt: null,
+          updatedAt: new Date(),
+          ...(manual ? { autoComplete: false } : {}),
+        })
         .where(and(eq(tasks.id, id), eq(tasks.userId, user.id), isNull(tasks.deletedAt)));
 
       await tx.insert(taskEvents).values({
@@ -1647,9 +1727,16 @@ export async function restoreTask(id: string): Promise<ActionResult> {
       });
     } else {
       const reopened: TaskStatus = hasPlace({ ...task, status: "todo" }) ? "todo" : "inbox";
+      // Rovnako ako pri odškrtnutí späť: obnovená úloha s minulým časom ostane otvorená.
+      const manual = staysManualAfterReopen(task, user.settings.timezone);
       await db
         .update(tasks)
-        .set({ status: reopened, completedAt: null, updatedAt: new Date() })
+        .set({
+          status: reopened,
+          completedAt: null,
+          updatedAt: new Date(),
+          ...(manual ? { autoComplete: false } : {}),
+        })
         .where(and(eq(tasks.id, id), eq(tasks.userId, user.id)));
 
       await db.insert(taskEvents).values({
@@ -2388,5 +2475,28 @@ export async function materializeDueRecurrences(
     return { ok: true, data: { created } };
   } catch (error) {
     return fail(error, "Opakované úlohy sa nepodarilo dobehnúť.");
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   AUTOMATICKÉ ODŠKRTNUTIE
+
+   Úlohy s `autoComplete` (tréning) sa odškrtnú samy, keď ich čas prejde.
+   Jadro je v `src/server/auto-complete.ts`; toto je cesta z appky. Volá ju
+   `AutoCompleteSweep` po načítaní, po návrate do okna a raz za pár minút,
+   kým je okno otvorené. Zápis teda nikdy nebeží počas vykresľovania
+   stránky — Next.js vedľajšie účinky v rendri výslovne nechce.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/** Odškrtne, čomu už prešiel čas. `completed` > 0 znamená „obnov obrazovku". */
+export async function settleAutoCompletes(): Promise<ActionResult<{ completed: number }>> {
+  const user = await requireUser();
+  try {
+    const db = await getDb();
+    const completed = await settleAutoCompletesFor(db, user.id, user.settings.timezone);
+    if (completed > 0) revalidateViews();
+    return { ok: true, data: { completed } };
+  } catch (error) {
+    return fail(error, "Automatické odškrtnutie sa nepodarilo.");
   }
 }

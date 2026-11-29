@@ -226,6 +226,12 @@ describe("pravidlá nastavujú všetko", () => {
     expect(r).toMatchObject({ isFrog: true, staysOnDay: true });
   });
 
+  it("pozná automatické odškrtnutie", () => {
+    const [r] = textToRules("trening = samo drzi");
+    expect(r).toMatchObject({ autoComplete: true, staysOnDay: true });
+    expect(rulesToText(textToRules("trening = samo"))).toBe("trening = samo");
+  });
+
   /* Hodnota s medzerami sa píše do úvodzoviek. */
   it("znesie meno s medzerami v úvodzovkách", () => {
     expect(textToRules('x = oblast:"Osobný rozvoj"')[0]?.areaName).toBe("Osobný rozvoj");

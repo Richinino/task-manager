@@ -10,6 +10,17 @@ Všetky podstatné zmeny v projekte. Formát podľa
 
 ### Pribudlo
 
+- **Odškrtne sa samo** — úloha, ktorá sa vždy stane (tréning), sa po
+  skončení odškrtne sama: s hodinou na konci svojho bloku (hodina + odhad,
+  bez odhadu 30 min), bez hodiny na konci dňa. Zapíše sa čas, keď sa vec
+  stala, takže návyk aj prehľady ju zarátajú do správneho dňa. Zapína sa
+  v menu úlohy („Odškrtne sa samo"), v pravidlách slovom `samo`
+  (`trening = samo`) a cez MCP (`update_task` → `auto_complete`). Pri
+  opakovanej úlohe platí pre celý reťazec. Keď sa tréning nekonal,
+  odškrtni ho späť — ostane otvorený, ďalší týždeň sa odškrtne znova.
+  Odškrtáva appka (po otvorení, po návrate do okna a každých 5 minút),
+  cron pripomienok, widget aj `get_day`. Medzi prepadnuté sa taká úloha
+  nedostane.
 - **Fokus režim — „Začať" konečne niečo robí** — tlačidlo pri priorite
   dňa, na karte v telefóne, pri ďalšom kroku projektu, v „Čo teraz?"
   aj v detaile úlohy spustí fokus: obrazovka s ďalším krokom (prvou
@@ -170,6 +181,13 @@ All notable changes to this project. The format follows
 
 ### Added
 
+- **Checks itself off** — a task that always happens (training) is marked
+  done automatically once it is over: at the end of its block (time +
+  estimate, 30 min without one), or at the end of its day without a time.
+  `completed_at` gets the moment it happened, so habits and reviews count
+  the right day. Toggle in the task menu, the `samo` rule token, or MCP
+  `update_task` → `auto_complete`; for recurring tasks it applies to the
+  whole chain. Uncheck it when it did not happen — it then stays open.
 - **Focus mode — „Začať" finally does something** — the Start button
   (priority of the day, phone card, project next step, „Čo teraz?", task
   detail) starts a focus: a screen with the next step, a minute-based
