@@ -71,13 +71,14 @@ export default async function NastaveniaPage() {
             <div className="border-b border-border px-5 py-4">
               <CalendarCard
                 connected={calendarConnected}
-                calendars={calendars.map(({ id, name, color, primary, show, budget }) => ({
+                calendars={calendars.map(({ id, name, color, primary, show, budget, ask }) => ({
                   id,
                   name,
                   color,
                   primary,
                   show,
                   budget,
+                  ask,
                 }))}
               />
             </div>

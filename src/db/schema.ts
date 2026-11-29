@@ -1116,6 +1116,33 @@ export const dailyPushes = pgTable(
 );
 
 /**
+ * „Týka sa ma?" pri udalostiach z kalendára v režime „pýtať sa".
+ *
+ * Rodinný kalendár nie je ani celý tvoj, ani celý cudzí — koncert, ktorý
+ * zapísal niekto iný, sa ťa týka, keď ideš aj ty. Udalosť sa do rozpočtu
+ * dňa ráta, až keď tu má `mine = true`.
+ *
+ * `key` je id udalosti z appky (`kalendár:udalosť`, jeden výskyt), alebo
+ * kľúč série (`kalendár:series:id`) — rozhodnutie pre každý výskyt naraz.
+ * Udalosti samotné sa neukladajú: žijú v Google a appka ich číta pri každom
+ * načítaní. Rozhodnutie o udalosti, ktorá v Google zanikne, len nikto
+ * neprečíta.
+ */
+export const calendarEventChoices = pgTable(
+  "calendar_event_choices",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    /** `true` = idem aj ja (ráta sa do času dňa), `false` = netýka sa ma. */
+    mine: boolean("mine").notNull(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+/**
  * Dlhodobý token zariadenia — widget na ploche a dlaždica v Androide.
  *
  * Widget nevidí prihlásenie z Chromu, preto má vlastný kľúč. Vznikne

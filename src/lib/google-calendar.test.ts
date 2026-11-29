@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  applyCalendarChoices,
   eventsOnDay,
+  needsCalendarChoice,
   meetingMinutes,
   plainDescription,
   reminderLabel,
@@ -18,6 +20,7 @@ const PRIMARY: CalendarSource = {
   color: "#9fe1e7",
   primary: true,
   budget: true,
+  ask: false,
 };
 
 const RODINA: CalendarSource = {
@@ -26,7 +29,11 @@ const RODINA: CalendarSource = {
   color: "#f691b2",
   primary: false,
   budget: false,
+  ask: false,
 };
+
+/** Rodinný kalendár v režime „pýtať sa". */
+const RODINA_PYTAT: CalendarSource = { ...RODINA, ask: true };
 
 function timed(overrides: Partial<GoogleEvent> = {}): GoogleEvent {
   return {
@@ -210,5 +217,67 @@ describe("reminderLabel", () => {
     expect(reminderLabel(2880)).toBe("2 dni vopred");
     expect(reminderLabel(10080)).toBe("týždeň vopred");
     expect(reminderLabel(0)).toBe("v čase začiatku");
+  });
+});
+
+describe("kalendár „pýtať sa“", () => {
+  const koncert = () => toCalendarEvent(timed({ id: "koncert", summary: "Koncert" }), RODINA_PYTAT, TZ)!;
+
+  it("bez rozhodnutia sa neráta a čaká na otázku", () => {
+    const event = koncert();
+    expect(event.ask).toBe(true);
+    expect(event.mine).toBeNull();
+    expect(event.countsInBudget).toBe(false);
+    expect(needsCalendarChoice(event)).toBe(true);
+  });
+
+  it("„idem aj ja“ ho započíta do rozpočtu", () => {
+    const [event] = applyCalendarChoices([koncert()], new Map([[koncert().id, true]]));
+    expect(event?.mine).toBe(true);
+    expect(event?.countsInBudget).toBe(true);
+    expect(needsCalendarChoice(event!)).toBe(false);
+  });
+
+  it("„netýka sa ma“ ho nechá mimo a už sa nepýta", () => {
+    const [event] = applyCalendarChoices([koncert()], new Map([[koncert().id, false]]));
+    expect(event?.mine).toBe(false);
+    expect(event?.countsInBudget).toBe(false);
+    expect(needsCalendarChoice(event!)).toBe(false);
+  });
+
+  it("rozhodnutie o sérii platí pre každý výskyt, výskyt ho vie prebiť", () => {
+    const obed = (id: string) =>
+      toCalendarEvent(timed({ id, recurringEventId: "obed" }), RODINA_PYTAT, TZ)!;
+    const a = obed("obed_1");
+    const b = obed("obed_2");
+    expect(a.seriesKey).toBe(`${RODINA.id}:series:obed`);
+
+    const choices = new Map<string, boolean>([
+      [a.seriesKey!, true],
+      [b.id, false],
+    ]);
+    const [prvy, druhy] = applyCalendarChoices([a, b], choices);
+    expect(prvy).toMatchObject({ mine: true, mineForSeries: true, countsInBudget: true });
+    expect(druhy).toMatchObject({ mine: false, mineForSeries: false, countsInBudget: false });
+  });
+
+  it("celodenná ani voľný čas sa nepýtajú — čas dňa nezaberajú", () => {
+    const celodenna = toCalendarEvent(
+      { id: "d", summary: "Dovolenka", start: { date: "2026-11-23" }, end: { date: "2026-11-24" } },
+      RODINA_PYTAT,
+      TZ,
+    )!;
+    const volny = toCalendarEvent(timed({ id: "v", transparency: "transparent" }), RODINA_PYTAT, TZ)!;
+    expect(needsCalendarChoice(celodenna)).toBe(false);
+    expect(needsCalendarChoice(volny)).toBe(false);
+    const [potvrdena] = applyCalendarChoices([volny], new Map([[volny.id, true]]));
+    expect(potvrdena?.countsInBudget).toBe(false);
+  });
+
+  it("kalendár bez „pýtať sa“ rozhodnutia ignoruje", () => {
+    const zubar = toCalendarEvent(timed(), PRIMARY, TZ)!;
+    const [event] = applyCalendarChoices([zubar], new Map([[zubar.id, false]]));
+    expect(event?.countsInBudget).toBe(true);
+    expect(event?.mine).toBeNull();
   });
 });

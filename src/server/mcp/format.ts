@@ -5,6 +5,7 @@ import { addDays } from "@/lib/dates";
 import {
   EVENT_KIND_LABEL,
   RESPONSE_LABEL,
+  budgetEligible,
   eventsOnDay,
   reminderLabel,
   type CalendarEvent,
@@ -133,6 +134,13 @@ export function mcpLesson(lesson: LessonRow) {
  * Udalosť z Google Kalendára. Prázdne polia sa vynechajú, aby model nečítal
  * stĺpce `null`. Popis sa skracuje — celý je v Google cez `link`.
  */
+/** „Týka sa ťa?" pre model: yes / no / ask (ešte nerozhodnuté). */
+function concernsLabel(event: CalendarEvent): string {
+  if (event.mine === true) return event.mineForSeries ? "yes (whole series)" : "yes";
+  if (event.mine === false) return event.mineForSeries ? "no (whole series)" : "no";
+  return "ask";
+}
+
 export function mcpEvent(event: CalendarEvent & { minutes?: number }) {
   const time = event.allDay
     ? "celý deň"
@@ -145,6 +153,10 @@ export function mcpEvent(event: CalendarEvent & { minutes?: number }) {
         : event.description;
 
   const out = {
+    /* Id a séria len pri kalendári „pýtať sa" — iba tam s nimi Claude niečo robí. */
+    id: event.ask ? event.id : null,
+    seriesId: event.ask ? event.seriesKey : null,
+    concernsYou: event.ask && budgetEligible(event) ? concernsLabel(event) : null,
     title: event.title,
     calendar: event.calendarName,
     time,

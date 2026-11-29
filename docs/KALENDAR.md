@@ -13,14 +13,40 @@ sviatky. Pri každom sú v Nastaveniach dva prepínače:
 | Prepínač | Čo robí | Predvolené |
 |---|---|---|
 | **Ukazovať** | udalosti sú na Dnes, v Týždni, v Mesiaci a pre Clauda (MCP) | tak, ako ho máš zapnutý v Google |
-| **Do času dňa** | čas jeho udalostí sa odráta z rozpočtu dňa | len hlavný kalendár |
+| **Do času dňa** | *Všetko* — čas jeho udalostí sa odráta z rozpočtu dňa; *Nič*; *Pýtať sa* — o každej udalosti rozhodneš sám (nižšie) | len hlavný kalendár (Všetko), ostatné Nič |
 
 Prečo sa do rozpočtu predvolene ráta len hlavný kalendár: rodinný či
 zdieľaný kalendár býva plný cudzích termínov, ako kaderníctvo súrodenca
 alebo zbor mamy, a tie nie sú tvoj čas.
 
 Voľby sa ukladajú v `users.settings.calendarPrefs` pod id kalendára
-v Google. Pole je JSONB, takže nepotrebovalo migráciu.
+v Google (`show`, `budget`, `ask`). Pole je JSONB, takže nepotrebovalo
+migráciu.
+
+## Pýtať sa — rodinný kalendár
+
+Rodinný kalendár nie je ani celý tvoj, ani celý cudzí. Koncert, ktorý tam
+zapísal niekto iný, sa ťa týka, keď ideš aj ty — a vylúčiť celý kalendár
+by ho z dňa vyhodilo. Preto má kalendár tretiu voľbu **Pýtať sa**:
+
+- Pri každej udalosti s časom (rozkliknutej na Dnes, v Týždni, v Mesiaci)
+  sú tlačidlá **Idem aj ja** a **Netýka sa ma**. „Idem aj ja" ju započíta
+  do rozpočtu dňa, „Netýka sa ma" ju nechá bokom a už sa nepýta. Ťuknutie
+  na zvolené vráti udalosť na nerozhodnuté.
+- Pri opakovanej udalosti sa dá zaškrtnúť **celá séria** („každú nedeľu
+  obed"). Rozhodnutie o jednom výskyte sériu prebije.
+- Nerozhodnutá udalosť sa do času neráta a pod názvom má „týka sa ťa?".
+- **V nedeľu a v pondelok** ukáže Dnes kartu **Týka sa ťa?** so všetkými
+  nerozhodnutými udalosťami týchto kalendárov na najbližší týždeň
+  (v nedeľu do konca budúceho týždňa). Posledným rozhodnutím karta zmizne.
+- To isté vie Claude v rannom rituáli: `get_day` nesie `calendarToDecide`
+  a odpovede ukladá `decide_calendar_event`.
+- Celodenné udalosti, „voľný čas", narodeniny a pracovisko sa nepýtajú —
+  čas dňa nezaberajú tak či tak.
+
+Do Google sa nič nezapisuje. Rozhodnutia sú v tabuľke
+`calendar_event_choices` (kľúč = id udalosti, alebo kľúč série) a sú aj
+v zálohe (`calendarChoices`).
 
 ## Čo appka z udalosti číta
 
@@ -59,7 +85,8 @@ Udalosť sa neukáže, keď je zrušená alebo keď si pozvánku odmietol.
 Do rozpočtu dňa sa ráta udalosť, ktorá spĺňa všetky tieto podmienky:
 
 - má čas (nie je celodenná),
-- je z kalendára so zapnutým „Do času dňa",
+- je z kalendára s „Do času dňa: Všetko", alebo z kalendára „Pýtať sa"
+  a povedal si pri nej „Idem aj ja",
 - je obsadená, teda nie je v Google označená ako „voľný",
 - nie je odmietnutá,
 - nie je to narodeniny ani pracovisko.

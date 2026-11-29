@@ -1,7 +1,12 @@
 import "server-only";
 
+import { eq } from "drizzle-orm";
+
+import { getDb } from "@/db";
+import { calendarEventChoices } from "@/db/schema";
 import { calendarDayRange } from "@/lib/calendar-day";
 import {
+  applyCalendarChoices,
   compareCalendarEvents,
   eventsOnDay,
   toCalendarEvent,
@@ -112,6 +117,7 @@ async function fetchCalendars(
         selectedInGoogle,
         show: pref?.show ?? selectedInGoogle,
         budget: pref?.budget ?? primary,
+        ask: pref?.ask ?? false,
       };
     })
     .sort((a, b) => Number(b.primary) - Number(a.primary) || a.name.localeCompare(b.name, "sk"));
@@ -215,10 +221,34 @@ export async function getCalendarEvents(
       ),
     );
 
-    return perCalendar.flat().sort(compareCalendarEvents);
+    const events = perCalendar.flat().sort(compareCalendarEvents);
+    if (!calendars.some((calendar) => calendar.ask)) return events;
+    return applyCalendarChoices(events, await loadChoices(userId));
   } catch (error) {
     console.error("[calendar] Udalosti sa nepodarilo načítať:", error);
     return [];
+  }
+}
+
+/**
+ * Rozhodnutia „týka sa ma?" pre kalendáre „pýtať sa".
+ *
+ * Celá tabuľka používateľa naraz — sú v nej len udalosti, na ktoré niekto
+ * klikol, takže sa nerozrastie do veľkosti, kvôli ktorej by sa oplatilo
+ * pýtať sa po jednom kľúči. Keď databáza zlyhá, udalosti sa ukážu ako
+ * nerozhodnuté — radšej otázka navyše než spadnutá obrazovka.
+ */
+async function loadChoices(userId: string): Promise<Map<string, boolean>> {
+  try {
+    const db = await getDb();
+    const rows = await db
+      .select({ key: calendarEventChoices.key, mine: calendarEventChoices.mine })
+      .from(calendarEventChoices)
+      .where(eq(calendarEventChoices.userId, userId));
+    return new Map(rows.map((row) => [row.key, row.mine]));
+  } catch (error) {
+    console.error("[calendar] Rozhodnutia „týka sa ma“ sa nepodarilo načítať:", error);
+    return new Map();
   }
 }
 

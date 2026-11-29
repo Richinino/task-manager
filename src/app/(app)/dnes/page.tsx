@@ -7,6 +7,8 @@ import { SchoolStrip } from "@/components/views/dnes/school-strip";
 import { AreasToday } from "@/components/views/dnes/areas-today";
 import { DayHabits } from "@/components/views/dnes/day-habits";
 import { DayMeetings } from "@/components/views/dnes/day-meetings";
+import { FamilyWeek } from "@/components/views/dnes/family-week";
+import { familyReviewRange, reviewableEvents } from "@/lib/calendar-review";
 import { LiveBudgetPanel } from "@/components/views/dnes/live-budget-panel";
 import { DayFooter } from "@/components/views/dnes/day-footer";
 import { DayRail } from "@/components/views/dnes/day-rail";
@@ -54,7 +56,7 @@ import {
   listBreaks,
 } from "@/server/queries/school";
 import { getJournalEntry, getRitualState } from "@/server/queries/rituals";
-import { getDayEvents, meetingMinutes } from "@/server/queries/calendar";
+import { getCalendarEvents, getDayEvents, meetingMinutes } from "@/server/queries/calendar";
 import { getActiveFocus, getEstimateAccuracy } from "@/server/queries/focus";
 import { getFocusDaySummary } from "@/server/queries/focus-stats";
 import { focusDaySentence } from "@/lib/focus-summary";
@@ -108,6 +110,17 @@ export default async function DnesPage({ searchParams }: DnesPageProps) {
   // Denné rituály zdieľajú obdobie — pre oba je to dnešok.
   const dailyPeriod = ritualPeriod("daily_shutdown", date, user.settings.weekStartsOn);
 
+  /*
+    Týždenný prehľad rodinného kalendára („Týka sa ťa?") — len v nedeľu
+    a v pondelok, len pri pohľade na dnešok a len keď má niektorý kalendár
+    zapnuté „pýtať sa". Inak sa Google kvôli tomu nevolá vôbec.
+  */
+  const reviewRange =
+    isToday &&
+    Object.values(user.settings.calendarPrefs).some((pref) => pref.ask === true)
+      ? familyReviewRange(todayIso, user.settings.weekStartsOn)
+      : null;
+
   const [
     planned,
     overdue,
@@ -122,6 +135,7 @@ export default async function DnesPage({ searchParams }: DnesPageProps) {
     skolskeUlohyNaDen,
     habits,
     agenda,
+    familyEvents,
   ] = await Promise.all([
       getTasksForDay(user.id, date),
       /*
@@ -176,6 +190,11 @@ export default async function DnesPage({ searchParams }: DnesPageProps) {
         a „Blíži sa". Jeden dotaz na obe; delia sa až tu.
       */
       getAgendaForRange(user.id, date, addDays(date, 14)),
+      reviewRange === null
+        ? Promise.resolve([])
+        : getCalendarEvents(user.id, user.settings, reviewRange.from, reviewRange.to).then(
+            reviewableEvents,
+          ),
     ]);
 
   // Zahodené úlohy do dnešného záväzku nepatria — v zozname by sa tvárili
@@ -403,6 +422,7 @@ export default async function DnesPage({ searchParams }: DnesPageProps) {
         action={<MediaSlot on="phone">{actionNode}</MediaSlot>}
         agenda={
           <>
+            <FamilyWeek events={familyEvents} todayIso={todayIso} />
             <DayAgenda items={agendaDay} todayIso={todayIso} />
             <UpcomingAgenda items={agendaUpcoming} todayIso={todayIso} />
           </>
@@ -473,6 +493,9 @@ export default async function DnesPage({ searchParams }: DnesPageProps) {
           <div className="empty:hidden lg:hidden">
             <DayMeetings events={events} />
           </div>
+
+          {/* Nedeľa a pondelok: čo z rodinného kalendára sa ťa týka. */}
+          <FamilyWeek events={familyEvents} todayIso={todayIso} />
 
           {showFrogCard ? (
             <DayPriorityCard

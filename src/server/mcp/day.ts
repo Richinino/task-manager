@@ -14,7 +14,9 @@ import { getDb } from "@/db";
 import type { CurrentUser } from "@/server/auth-guard";
 import { settleAutoCompletesFor } from "@/server/auto-complete";
 import { getAgendaForRange } from "@/server/queries/agenda";
-import { getDayEvents, meetingMinutes } from "@/server/queries/calendar";
+import { familyReviewRange, reviewableEvents } from "@/lib/calendar-review";
+import { needsCalendarChoice } from "@/lib/google-calendar";
+import { getCalendarEvents, getDayEvents, meetingMinutes } from "@/server/queries/calendar";
 import { getActiveFocus } from "@/server/queries/focus";
 import { listHabits } from "@/server/queries/habits";
 import { getRitualState } from "@/server/queries/rituals";
@@ -66,6 +68,22 @@ export async function dayOverview(user: CurrentUser, dateIso?: string) {
       getInboxTasks(user.id),
       getActiveFocus(user.id),
     ]);
+
+  /*
+    Nedeľa a pondelok: udalosti rodinného kalendára („pýtať sa") na týždeň,
+    o ktorých ešte nie je rozhodnuté — to isté, čo ukáže Dnes v karte
+    „Týka sa ťa?". Claude ich má prejsť s človekom v rannom rituáli.
+  */
+  const reviewRange =
+    isToday && Object.values(user.settings.calendarPrefs).some((pref) => pref.ask === true)
+      ? familyReviewRange(todayIso, weekStartsOn)
+      : null;
+  const toDecide =
+    reviewRange === null
+      ? []
+      : reviewableEvents(
+          await getCalendarEvents(user.id, user.settings, reviewRange.from, reviewRange.to),
+        ).filter(needsCalendarChoice);
 
   const dayTasks = planned.filter((task) => task.status !== "dropped");
   const openTasks = dayTasks.filter((task) => task.status !== "done");
@@ -134,6 +152,14 @@ export async function dayOverview(user: CurrentUser, dateIso?: string) {
         ? { break: schoolBreak.label, lessons: [] }
         : { break: null, lessons: lessons.map(mcpLesson) },
     calendar: events.map((event) => mcpEvent(event)),
+    ...(toDecide.length > 0
+      ? {
+          calendarToDecide: {
+            note: "Family calendar events this week (ask mode). Go through them with the user and record each answer with decide_calendar_event.",
+            events: toDecide.map((event) => ({ date: event.startDate, ...mcpEvent(event) })),
+          },
+        }
+      : {}),
     events: agendaDay.map((item) => mcpAgenda(item, todayIso)),
     upcomingEvents: agendaUpcoming.map((item) => mcpAgenda(item, todayIso)),
     habits: habits.map((habit) => ({

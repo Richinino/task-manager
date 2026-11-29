@@ -149,8 +149,15 @@ export async function saveSubjectAliases(
 const calendarPrefSchema = z.object({
   calendarId: z.string().min(1).max(300),
   pref: z
-    .object({ show: z.boolean().optional(), budget: z.boolean().optional() })
-    .refine((p) => p.show !== undefined || p.budget !== undefined, "Nie je čo uložiť."),
+    .object({
+      show: z.boolean().optional(),
+      budget: z.boolean().optional(),
+      ask: z.boolean().optional(),
+    })
+    .refine(
+      (p) => p.show !== undefined || p.budget !== undefined || p.ask !== undefined,
+      "Nie je čo uložiť.",
+    ),
 });
 
 /** Najviac kalendárov v nastaveniach — viac ich Google v zozname nevráti. */
@@ -158,8 +165,8 @@ const MAX_CALENDAR_PREFS = 100;
 
 export async function saveCalendarPref(
   calendarId: string,
-  pref: { show?: boolean; budget?: boolean },
-): Promise<ActionResult<{ show?: boolean; budget?: boolean }>> {
+  pref: { show?: boolean; budget?: boolean; ask?: boolean },
+): Promise<ActionResult<{ show?: boolean; budget?: boolean; ask?: boolean }>> {
   const user = await requireUser();
   const parsed = calendarPrefSchema.safeParse({ calendarId, pref });
   if (!parsed.success) return invalid(parsed.error, "Nastavenie kalendára sa nepodarilo uložiť.");

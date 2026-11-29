@@ -26,11 +26,14 @@ Stačí napísať „urob so mnou ranný rituál". Server Claudovi v inštrukci�
 opisuje poradie a ponúka aj hotový prompt **ranny-ritual**:
 
 1. `start_morning_ritual` — dobehne opakované úlohy a vráti prehľad dňa,
-2. prepadnuté úlohy — na dnes, na iný deň, alebo zahodiť (Claude navrhne,
+2. v nedeľu a v pondelok rodinný kalendár — `calendarToDecide` v prehľade
+   dňa; pri každej udalosti sa Claude spýta, či ideš aj ty, a uloží to cez
+   `decide_calendar_event`,
+3. prepadnuté úlohy — na dnes, na iný deň, alebo zahodiť (Claude navrhne,
    ty rozhodneš),
-3. `set_priority_of_day` — jedna priorita dňa,
-4. rozpočet času — keď je deň preplnený, Claude navrhne, čo presunúť,
-5. `finish_morning_ritual` — rituál je v appke uzavretý a ráno sa už
+4. `set_priority_of_day` — jedna priorita dňa,
+5. rozpočet času — keď je deň preplnený, Claude navrhne, čo presunúť,
+6. `finish_morning_ritual` — rituál je v appke uzavretý a ráno sa už
    neotvorí.
 
 ## Nástroje
@@ -52,6 +55,7 @@ opisuje poradie a ponúka aj hotový prompt **ranny-ritual**:
 | `start_focus`, `stop_focus`, `extend_focus` | fokus: začať úlohu (prepne bežiaci), ukončiť (`complete` = hotovo, inak pauza), predĺžiť (štandardne o 15 min); bežiaci fokus je v `get_day` ako `focus` |
 | `create_event` | nová udalosť, písomka, skúšanie, deadline či výlet s presnými poľami |
 | `update_event` | upraviť udalosť: názov, druh, deň (ako „Presunúť"), koniec, čas, miesto, predmet, poznámka, zrušiť/obnoviť, známka |
+| `decide_calendar_event` | „týka sa ma?" pri udalosti z kalendára „pýtať sa" (rodinný): idem aj ja → ráta sa do času dňa, netýka sa ma, alebo späť na nerozhodnuté; aj pre celú opakovanú sériu |
 | `start_morning_ritual`, `finish_morning_ritual` | začiatok a koniec ranného rituálu |
 
 **Natvrdo nezmaže nič.** Zmeny idú cez tie isté serverové akcie ako tlačidlá
