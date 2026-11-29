@@ -47,6 +47,7 @@ import {
 import { parseSettings } from "@/lib/settings";
 import { uuidv7 } from "@/lib/id";
 import { isPushConfigured, sendPush } from "@/server/push";
+import { settleAutoCompletesFor } from "@/server/auto-complete";
 
 /**
  * Plánovač pripomienok — jediné miesto, ktoré notifikácie naozaj odosiela.
@@ -81,6 +82,14 @@ import { isPushConfigured, sendPush } from "@/server/push";
  *    notifikácia na `plannedEndAt`: stráži to `focus_sessions.notified_at`,
  *    ktorý sa nastavuje atomicky PRED odoslaním (pozri nižšie).
  *
+ * ## Mimochodom: automatické odškrtnutie
+ *
+ * Keď už cron beží každú štvrťhodinu, odškrtne aj úlohy s `autoComplete`,
+ * ktorým prešiel čas (`src/server/auto-complete.ts`). Appka to robí tiež,
+ * ale len keď je otvorená — bez cronu by včerajší tréning čakal na to, kým
+ * ju človek otvorí, a widget by ho dovtedy ukazoval ako neodškrtnutý.
+ * Beží PRED kontrolou kľúčov VAPID: s notifikáciami nemá nič spoločné.
+ *
  * ## Radšej neskoro než skoro
  *
  * Berú sa len pripomienky, ktoré už dozreli. Meškanie je teda do štvrť
@@ -111,6 +120,56 @@ interface Suhrn {
   fokusOznamenych: number;
   /** Fokus: pristará relácia — označená, nič sa neposlalo (pozri `FOCUS_MAX_MESKANIE_MIN`). */
   fokusZahodenych: number;
+  /** Úlohy s `autoComplete`, ktoré sa v tomto behu odškrtli samy. */
+  automatickyOdskrtnutych: number;
+}
+
+/**
+ * Automatické odškrtnutie pre všetkých, ktorí nejakú takú úlohu majú.
+ *
+ * Chyba tu nesmie zhodiť pripomienky — tie sú dôležitejšie a odškrtnutie
+ * dobehne pri ďalšom behu alebo pri otvorení appky. Preto sa chyťá po
+ * jednom človeku a do súhrnu ide len počet.
+ */
+async function odskrtniSamo(teraz: Date): Promise<number> {
+  try {
+    const db = await getDb();
+    /*
+      bez-filtra: cron obsluhuje všetkých. Zapisuje sa len do úloh toho
+      istého `userId`, ktorý sa tu našiel.
+    */
+    const ludia = await db
+      .selectDistinct({ id: users.id, settings: users.settings })
+      .from(tasks)
+      .innerJoin(users, eq(tasks.userId, users.id))
+      .where(
+        and(
+          eq(tasks.autoComplete, true),
+          isNull(tasks.deletedAt),
+          inArray(tasks.status, ["todo", "doing"]),
+          // Deň navyše pokryje pásma pred UTC; presný deň sa počíta až v pásme človeka.
+          lte(tasks.plannedDate, addDays(todayIn("UTC", teraz), 1)),
+        ),
+      );
+
+    let spolu = 0;
+    for (const clovek of ludia) {
+      try {
+        spolu += await settleAutoCompletesFor(
+          db,
+          clovek.id,
+          parseSettings(clovek.settings).timezone,
+          teraz,
+        );
+      } catch (error) {
+        console.error("Automatické odškrtnutie zlyhalo", clovek.id, error);
+      }
+    }
+    return spolu;
+  } catch (error) {
+    console.error("Automatické odškrtnutie zlyhalo", error);
+    return 0;
+  }
 }
 
 function neopravneny(): Response {
@@ -132,9 +191,11 @@ export async function POST(request: Request): Promise<Response> {
   const header = request.headers.get("authorization") ?? "";
   if (header !== `Bearer ${secret}`) return neopravneny();
 
+  const automaticky = await odskrtniSamo(new Date());
+
   if (!isPushConfigured()) {
     return Response.json(
-      { ok: false, dovod: "Kľúče VAPID nie sú nastavené." },
+      { ok: false, dovod: "Kľúče VAPID nie sú nastavené.", automatickyOdskrtnutych: automaticky },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -193,6 +254,7 @@ export async function POST(request: Request): Promise<Response> {
     zahodenychStarych: 0,
     fokusOznamenych: 0,
     fokusZahodenych: 0,
+    automatickyOdskrtnutych: automaticky,
   };
 
   /** Prihlásenia si držíme na používateľa, nie na úlohu. */

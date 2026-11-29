@@ -51,6 +51,7 @@ export interface RulePatch {
   horizon?: "day" | "week" | "month" | "someday";
   isFrog?: boolean;
   staysOnDay?: boolean;
+  autoComplete?: boolean;
 }
 
 /** Sedí pravidlo na text? Tá istá úvaha ako v `suggestAutoTags`. */
@@ -162,6 +163,7 @@ export async function applyRules(
     nastav("horizon", rule.horizon);
     if (rule.isFrog === true) nastav("isFrog", true);
     if (rule.staysOnDay === true) nastav("staysOnDay", true);
+    if (rule.autoComplete === true) nastav("autoComplete", true);
 
     nastav("areaId", najdiPodlaMena(oblasti, rule.areaName, (a) => [a.name]));
     nastav("projectId", najdiPodlaMena(projekty, rule.projectName, (p) => [p.name]));

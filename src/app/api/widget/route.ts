@@ -2,7 +2,9 @@ import { layoutDay } from "@/lib/day-timeline";
 import { minutesIn, todayIn } from "@/lib/dates";
 import { budgetFigures } from "@/lib/today-budget";
 import { buildWidgetPayload, widgetFocus } from "@/lib/widget-payload";
+import { getDb } from "@/db";
 import { runAsUser } from "@/server/auth-guard";
+import { settleAutoCompletesFor } from "@/server/auto-complete";
 import { getActiveFocus } from "@/server/queries/focus";
 import { getDayTimelineInput } from "@/server/queries/day-timeline";
 import { getInboxTasks, getTasksForDay } from "@/server/queries/tasks";
@@ -25,6 +27,9 @@ export async function GET(request: Request): Promise<Response> {
     const timeZone = user.settings.timezone;
     const date = todayIn(timeZone);
     const nowMin = minutesIn(timeZone);
+
+    // Tréning, ktorý práve skončil, má byť vo widgete odškrtnutý, nie čakať na cron.
+    await settleAutoCompletesFor(await getDb(), user.id, timeZone).catch(() => 0);
 
     const [dayTasks, inbox, timeline, activeFocus] = await Promise.all([
       getTasksForDay(user.id, date),

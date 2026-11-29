@@ -71,8 +71,8 @@ async function chainDates(tx: Tx, userId: string, rootId: string): Promise<Set<s
  *
  * **Kopíruje sa všetko, čo hovorí, AKÁ je to práca**: názov, poznámka,
  * priorita, odhad, energia, kontext, zaradenie, predmet a druh školskej
- * práce, lekcia (pilier, zručnosť), návyk, celodennosť, viazanosť na deň
- * a štítky. Predtým sa „viazaná na deň" nekopírovala — a tá je pri
+ * práce, lekcia (pilier, zručnosť), návyk, celodennosť, viazanosť na deň,
+ * automatické odškrtnutie a štítky. Predtým sa „viazaná na deň" nekopírovala — a tá je pri
  * opakovaných veciach najčastejšia („tréning je buď v utorok, alebo nebol").
  * Ani návyk: druhý tréning sa už návyku nezarátal.
  *
@@ -129,6 +129,7 @@ export async function spawnNextOccurrence(
     habitId: task.habitId,
     allDay: task.allDay,
     staysOnDay: task.staysOnDay,
+    autoComplete: task.autoComplete,
     recurrenceRule: task.recurrenceRule,
     recurrenceParentId: rootId,
   });
@@ -181,6 +182,10 @@ export async function spawnNextOccurrence(
  * Opakovanie zakladá len dokončenie, nie vrátenie späť: odškrtnutie omylom
  * by inak nechalo v zozname sirotu, ktorú by nikto nečakal.
  *
+ * Automatické odškrtnutie (`src/server/auto-complete.ts`) ide tadiaľto
+ * tiež, len s vlastným `completedAt` — okamihom, keď sa vec stala — a
+ * poznámkou v histórii, podľa ktorej sa dá spätne rozoznať od ručného.
+ *
  * Vráti deň ďalšieho výskytu, alebo `null`.
  */
 export async function completeTaskInTx(
@@ -188,10 +193,15 @@ export async function completeTaskInTx(
   userId: string,
   task: Task,
   todayIso: string,
+  options: { completedAt?: Date; note?: string } = {},
 ): Promise<string | null> {
   await tx
     .update(tasks)
-    .set({ status: "done", completedAt: new Date(), updatedAt: new Date() })
+    .set({
+      status: "done",
+      completedAt: options.completedAt ?? new Date(),
+      updatedAt: new Date(),
+    })
     .where(and(eq(tasks.id, task.id), eq(tasks.userId, userId), isNull(tasks.deletedAt)));
 
   await tx.insert(taskEvents).values({
@@ -201,6 +211,7 @@ export async function completeTaskInTx(
     type: "completed",
     fromValue: task.status,
     toValue: "done",
+    note: options.note ?? null,
   });
 
   await endFocusForTask(tx, userId, task.id, "done");

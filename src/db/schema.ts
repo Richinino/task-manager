@@ -357,6 +357,24 @@ export const tasks = pgTable(
     staysOnDay: boolean("stays_on_day").notNull().default(false),
 
     /**
+     * Úloha sa odškrtne sama, keď jej čas prejde.
+     *
+     * Tréning sa stane — vždy. Odškrtávať ho ručne je len daň za to, že
+     * appka nevie, čo je samozrejmé, a keď sa raz zabudne, štatistika aj
+     * návyk tvrdia, že nebol. Takže naopak: predpoklad je „bolo", a ručne
+     * sa rieši len výnimka (odškrtnutie späť, alebo zahodiť, keď odpadol).
+     *
+     * Kedy presne: s hodinou na konci svojho bloku (hodina + odhad), bez
+     * hodiny na konci svojho dňa. `completed_at` dostane práve ten okamih,
+     * nie čas, keď to appka zbadala — inak by sa včerajší tréning zarátal
+     * návyku dnes. Rozhoduje `src/lib/auto-complete.ts`.
+     *
+     * Kto úlohu po automatickom odškrtnutí vráti, tomu sa tento výskyt
+     * prepne na ručný — inak by ju ďalšie kolo odškrtlo znova.
+     */
+    autoComplete: boolean("auto_complete").notNull().default(false),
+
+    /**
      * Udalosť alebo deadline, ku ktorému úloha patrí.
      *
      * Pri písomke je to príprava („učiť sa", „zopakovať"), pri deadline

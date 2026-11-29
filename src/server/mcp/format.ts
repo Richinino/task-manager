@@ -38,6 +38,8 @@ export interface McpTask {
   subject: string | null;
   tags: string[];
   allDay: boolean;
+  /** Odškrtne sa sama, keď jej čas prejde (tréning). Len keď áno. */
+  autoComplete?: true;
   isPriorityOfDay: boolean;
   /** Koľkokrát sa už odložila na neskôr. */
   postponed: number;
@@ -76,6 +78,7 @@ export function mcpTask(task: TaskWithRelations, withNote = false): McpTask {
     subject: task.subject?.code ?? null,
     tags: task.tags.map((tag) => tag.name),
     allDay: task.allDay,
+    ...(task.autoComplete ? { autoComplete: true as const } : {}),
     isPriorityOfDay: task.isFrog,
     postponed: task.postponeCount,
     ...(task.recurrenceRule !== null ? { recurring: true as const } : {}),

@@ -103,6 +103,7 @@ export const settingsSchema = z.object({
         horizon: z.enum(["day", "week", "month", "someday"]).optional(),
         isFrog: z.boolean().optional(),
         staysOnDay: z.boolean().optional(),
+        autoComplete: z.boolean().optional(),
       }),
     )
     .max(50)

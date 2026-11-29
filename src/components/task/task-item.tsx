@@ -1,10 +1,11 @@
 "use client";
 
 import { useOptimistic } from "react";
-import { ListChecks, Play, Star } from "lucide-react";
+import { CheckCheck, ListChecks, Play, Star } from "lucide-react";
 
 import type { TaskWithRelations } from "@/server/queries/tasks";
 import { formatDuration, formatRelativeSk, isPast, parseIsoDate } from "@/lib/dates";
+import { autoCompleteLabel } from "@/lib/auto-complete";
 import {
   describeRecurrence,
   parseRecurrence,
@@ -160,6 +161,10 @@ function buildSummary(
   if (opts.recurrence !== null) {
     parts.push(`opakuje sa ${describeRecurrence(opts.recurrence)}`);
   }
+  // Aj značka „odškrtne sa samo" je len ikona.
+  if (task.autoComplete && task.plannedDate !== null && task.status !== "done") {
+    parts.push(`odškrtne sa sama ${autoCompleteLabel(task)}`);
+  }
   // Rovnaký prah ako vizuálny odznak — čítačka nesmie hlásiť viac ani menej.
   if (task.postponeCount >= opts.postponeWarnAt) {
     parts.push(postponeLabel(task.postponeCount));
@@ -224,6 +229,7 @@ export function TaskItem({
     isFrog: patch.isFrog ?? task.isFrog,
     plannedDate:
       patch.plannedDate !== undefined ? patch.plannedDate : task.plannedDate,
+    autoComplete: patch.autoComplete ?? task.autoComplete,
   };
 
   const discard = useTaskDiscard(task.id);
@@ -704,6 +710,24 @@ export function TaskItem({
               className="order-4 shrink-0 text-mini text-fg-subtle sm:order-none"
             >
               ⚓
+            </span>
+          ) : null}
+
+          {/*
+            Odškrtne sa samo. Kým je otvorená, povie kedy („o 18:30");
+            hotová už len to, že sa odškrtla bez teba — vrátiť sa dá
+            obyčajným odškrtnutím späť.
+          */}
+          {shown.autoComplete && shown.plannedDate !== null ? (
+            <span
+              title={
+                isDone
+                  ? "Odškrtla sa sama. Keď sa nestala, odškrtni ju späť."
+                  : `Odškrtne sa sama ${autoCompleteLabel(shown)}`
+              }
+              className="order-4 shrink-0 text-mini text-fg-subtle sm:order-none"
+            >
+              <CheckCheck size={12} aria-hidden className="inline align-[-1px]" />
             </span>
           ) : null}
 

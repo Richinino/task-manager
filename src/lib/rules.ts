@@ -46,6 +46,8 @@ export interface AutoTagRule {
   isFrog?: boolean;
   /** Neprenášať do ďalšieho dňa. */
   staysOnDay?: boolean;
+  /** Odškrtne sa samo, keď prejde čas úlohy (tréning). */
+  autoComplete?: boolean;
   /**
    * Štítky na priradenie, bez `#`. Vždy pole — prázdne pravidlo, ktoré
    * priraďuje len kontext, má tu `[]`. Voliteľnosť by sa rozišla so schémou
@@ -265,6 +267,7 @@ export function rulesToText(rules: readonly AutoTagRule[]): string {
         ...(rule.horizon ? [`horizont:${HORIZONT_NA_SLOVO[rule.horizon]}`] : []),
         ...(rule.isFrog === true ? ["zaba"] : []),
         ...(rule.staysOnDay === true ? ["drzi"] : []),
+        ...(rule.autoComplete === true ? ["samo"] : []),
       ];
       return `${rule.match} = ${parts.join(" ")}`.trimEnd();
     })
@@ -337,6 +340,10 @@ export function textToRules(text: string): AutoTagRule[] {
       }
       if (fold(token.toLowerCase()) === "drzi") {
         rule.staysOnDay = true;
+        continue;
+      }
+      if (fold(token.toLowerCase()) === "samo") {
+        rule.autoComplete = true;
         continue;
       }
 
