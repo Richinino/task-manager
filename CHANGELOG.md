@@ -10,6 +10,14 @@ Všetky podstatné zmeny v projekte. Formát podľa
 
 ### Pribudlo
 
+- **Rodinný kalendár: „Týka sa ťa?"** — kalendár môže mať pri „Do času
+  dňa" voľbu *Pýtať sa*. Pri každej jeho udalosti sú tlačidlá **Idem aj ja**
+  (ráta sa do rozpočtu dňa) a **Netýka sa ma**, pri opakovanej aj pre celú
+  sériu. V nedeľu a v pondelok ukáže Dnes kartu so všetkými nerozhodnutými
+  udalosťami na týždeň na odkliknutie; Claude to v rannom rituáli prejde
+  s tebou (`calendarToDecide`, `decide_calendar_event`). Do Google sa nič
+  nezapisuje — rozhodnutia sú v tabuľke `calendar_event_choices` (migrácia
+  0017) a v zálohe.
 - **Odškrtne sa samo** — úloha, ktorá sa vždy stane (tréning), sa po
   skončení odškrtne sama: s hodinou na konci svojho bloku (hodina + odhad,
   bez odhadu 30 min), bez hodiny na konci dňa. Zapíše sa čas, keď sa vec
@@ -181,6 +189,13 @@ All notable changes to this project. The format follows
 
 ### Added
 
+- **Family calendar: "Does this concern you?"** — a calendar's time-budget
+  setting can be *Ask*. Each of its events gets **I'm going too** (counts in
+  the day's budget) and **Not mine**, also for a whole recurring series. On
+  Sunday and Monday the Today screen lists the week's undecided events; the
+  MCP morning ritual covers them too (`calendarToDecide`,
+  `decide_calendar_event`). Nothing is written to Google; choices live in
+  `calendar_event_choices` (migration 0017) and in the export.
 - **Checks itself off** — a task that always happens (training) is marked
   done automatically once it is over: at the end of its block (time +
   estimate, 30 min without one), or at the end of its day without a time.

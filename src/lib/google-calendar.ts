@@ -19,6 +19,12 @@ import { pluralSk } from "./sk";
  * s časom, z kalendára, ktorý si na to označil, obsadená (nie „voľný"),
  * neodmietnutá a nie narodeniny či pracovisko. Rodinný kalendár je plný
  * cudzích termínov — preto sa do rozpočtu ráta až po zapnutí.
+ *
+ * **Kalendár „pýtať sa".** Rodinný kalendár nie je ani celý tvoj, ani celý
+ * cudzí: koncert, ktorý tam zapísal niekto iný, sa ťa týka, keď ideš aj ty.
+ * Pri takom kalendári sa do rozpočtu ráta len udalosť, pri ktorej si povedal
+ * „idem aj ja" (`mine`). Rozhodnutie platí pre jednu udalosť alebo pre celú
+ * opakovanú sériu a drží ho tabuľka `calendar_event_choices`.
  */
 
 /** Druh udalosti podľa Google (`eventType`). */
@@ -75,8 +81,10 @@ export interface CalendarSource {
   /** Farba kalendára v Google (`backgroundColor`), hex. */
   color: string | null;
   primary: boolean;
-  /** Rátajú sa jeho udalosti do rozpočtu času dňa? */
+  /** Rátajú sa jeho udalosti do rozpočtu času dňa? Pri `ask` sa nepoužije. */
   budget: boolean;
+  /** O každej udalosti rozhoduješ sám — „idem aj ja", alebo „netýka sa ma". */
+  ask: boolean;
 }
 
 export interface CalendarAttendee {
@@ -111,6 +119,18 @@ export interface CalendarEvent {
   busy: boolean;
   /** Ráta sa do rozpočtu času dňa — viď pravidlo hore v module. */
   countsInBudget: boolean;
+  /** Je z kalendára „pýtať sa" — o udalosti rozhoduješ ty. */
+  ask: boolean;
+  /**
+   * Tvoje rozhodnutie pri kalendári „pýtať sa": `true` = idem aj ja,
+   * `false` = netýka sa ma, `null` = ešte nerozhodnuté (alebo kalendár
+   * nie je „pýtať sa").
+   */
+  mine: boolean | null;
+  /** Rozhodnutie platí pre celú opakovanú sériu, nie len pre tento výskyt. */
+  mineForSeries: boolean;
+  /** Kľúč série pre rozhodnutie „celá séria"; `null` pri neopakovanej. */
+  seriesKey: string | null;
   /** Ešte nepotvrdená: predbežná udalosť alebo pozvánka bez jasného „áno". */
   tentative: boolean;
   /** Tvoja odpoveď na pozvánku; `null`, keď nie si hosťom. */
@@ -341,8 +361,9 @@ export function toCalendarEvent(
   }
 
   const busy = event.transparency !== "transparent";
-  const countsInBudget =
-    calendar.budget && busy && !allDay && kind !== "birthday" && kind !== "workingLocation";
+  const eligible = budgetEligible({ busy, allDay, kind });
+  // Pri „pýtať sa" sa ráta až po rozhodnutí — doplní ho `applyCalendarChoices`.
+  const countsInBudget = !calendar.ask && calendar.budget && eligible;
 
   return {
     id: `${calendar.id}:${event.id}`,
@@ -361,6 +382,11 @@ export function toCalendarEvent(
     endAt,
     busy,
     countsInBudget,
+    ask: calendar.ask,
+    mine: null,
+    mineForSeries: false,
+    seriesKey:
+      event.recurringEventId !== undefined ? `${calendar.id}:series:${event.recurringEventId}` : null,
     tentative: event.status === "tentative" || response === "tentative" || response === "needsAction",
     response,
     location: event.location?.trim() || null,
@@ -381,6 +407,44 @@ export function toCalendarEvent(
     reminders: remindersOf(event, defaultReminders),
     private: event.visibility === "private" || event.visibility === "confidential",
   };
+}
+
+/**
+ * Môže udalosť vôbec zaberať čas dňa? Celodenná, „voľný čas", narodeniny
+ * a pracovisko nie — o tých sa ani pri kalendári „pýtať sa" nerozhoduje.
+ */
+export function budgetEligible(event: Pick<CalendarEvent, "busy" | "allDay" | "kind">): boolean {
+  return event.busy && !event.allDay && event.kind !== "birthday" && event.kind !== "workingLocation";
+}
+
+/**
+ * Doplní rozhodnutia „týka sa ma" k udalostiam z kalendárov „pýtať sa".
+ *
+ * `choices` je mapa kľúč → idem aj ja. Kľúčom je id udalosti (jeden výskyt)
+ * alebo `seriesKey` (celá séria). Rozhodnutie o výskyte vyhráva nad sériou:
+ * „každú nedeľu obed idem, ale túto nie".
+ */
+export function applyCalendarChoices<T extends CalendarEvent>(
+  events: readonly T[],
+  choices: ReadonlyMap<string, boolean>,
+): T[] {
+  return events.map((event) => {
+    if (!event.ask) return event;
+    const own = choices.get(event.id);
+    const series = event.seriesKey === null ? undefined : choices.get(event.seriesKey);
+    const mine = own ?? series ?? null;
+    return {
+      ...event,
+      mine,
+      mineForSeries: own === undefined && series !== undefined,
+      countsInBudget: mine === true && budgetEligible(event),
+    };
+  });
+}
+
+/** Čaká udalosť na tvoje „týka sa ma?" — kalendár sa pýta a nie je rozhodnutá. */
+export function needsCalendarChoice(event: CalendarEvent): boolean {
+  return event.ask && event.mine === null && budgetEligible(event);
 }
 
 /** Zasahuje udalosť do daného dňa? */

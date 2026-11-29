@@ -120,6 +120,13 @@
       "when": 1795955619117,
       "tag": "0016_automaticke_odskrtnutie",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795957310407,
+      "tag": "0017_kalendar_tyka_sa_ma",
+      "breakpoints": true
     }
   ]
 }

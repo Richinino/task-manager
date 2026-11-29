@@ -5,6 +5,7 @@ import {
   agendaItems,
   agendaReminders,
   areas,
+  calendarEventChoices,
   focusSessions,
   habitEntries,
   habits,
@@ -101,6 +102,7 @@ export async function GET(): Promise<Response> {
       userAgendaItems,
       userAgendaReminders,
       userFocusSessions,
+      userCalendarChoices,
     ] = await Promise.all([
       db.select().from(tasks).where(eq(tasks.userId, user.id)),
       db.select().from(taskEvents).where(eq(taskEvents.userId, user.id)),
@@ -134,6 +136,7 @@ export async function GET(): Promise<Response> {
       db.select().from(agendaItems).where(eq(agendaItems.userId, user.id)),
       db.select().from(agendaReminders).where(eq(agendaReminders.userId, user.id)),
       db.select().from(focusSessions).where(eq(focusSessions.userId, user.id)),
+      db.select().from(calendarEventChoices).where(eq(calendarEventChoices.userId, user.id)),
     ]);
 
     const payload = {
@@ -167,6 +170,8 @@ export async function GET(): Promise<Response> {
       reminders: userReminders,
       // Úseky fokusu — z nich sa počíta odpracovaný čas oproti odhadu.
       focusSessions: userFocusSessions,
+      // „Týka sa ma?" pri udalostiach rodinného kalendára — udalosti samé sú v Google.
+      calendarChoices: userCalendarChoices,
       /*
         Udalosti vrátane zrušených a mäkko zmazaných. `reminders` je záznam
         odoslaných pripomienok — bez neho by obnovená záloha poslala každú

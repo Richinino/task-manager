@@ -15,6 +15,7 @@ import {
   updateAgendaItem,
 } from "@/server/actions/agenda";
 import { shiftPrep } from "@/server/actions/agenda-prep";
+import { setCalendarEventChoice } from "@/server/actions/calendar";
 import { extendFocus, finishFocus, startFocus } from "@/server/actions/focus";
 import { completeRitual } from "@/server/actions/rituals";
 import { attachTag, detachTag } from "@/server/actions/structure";
@@ -81,10 +82,11 @@ Always start with get_day to see the day. Dates are YYYY-MM-DD in the user's tim
 
 Morning routine (ranný rituál), in this order:
 1. start_morning_ritual — catches up recurring tasks and returns the day.
-2. Overdue tasks: for each, the user decides — plan_task to today, plan_task to a later date, or drop_task. Suggest, but ask before changing unless the user told you to decide for them.
-3. Priority of the day: one task via set_priority_of_day — the one thing that makes the day a success.
-4. Time budget: compare plannedMin with availableMin minus school and meetings (timeBudget.freeMin). If negative, suggest moving tasks to other days.
-5. finish_morning_ritual — marks the ritual done in the app.
+2. Family calendar: on Sunday and Monday get_day may carry calendarToDecide — events from the family calendar (ask mode) for the week. Ask the user which ones they go to and record each with decide_calendar_event; events they go to count in their time budget.
+3. Overdue tasks: for each, the user decides — plan_task to today, plan_task to a later date, or drop_task. Suggest, but ask before changing unless the user told you to decide for them.
+4. Priority of the day: one task via set_priority_of_day — the one thing that makes the day a success.
+5. Time budget: compare plannedMin with availableMin minus school and meetings (timeBudget.freeMin). If negative, suggest moving tasks to other days.
+6. finish_morning_ritual — marks the ritual done in the app.
 
 Editing: update_task changes a task's fields (title, note, due date, time, estimate, priority, energy, context, project, area, subject, tags, auto_complete); moving it to another day is always plan_task. Tasks with autoComplete (training and other things that always happen) check themselves off when their time passes — don't ask the user to complete them; if one did not happen, reopen_task (it then stays open) or drop_task. reopen_task undoes complete_task and drop_task. Events, exams and deadlines: create_event and update_event (date, time, place, cancel, grade). get_structure lists valid project, area and subject names. Before bigger changes — moving events, editing several tasks at once, clearing notes — say what you will change and ask, unless the user told you to decide.
 
@@ -731,6 +733,35 @@ export function createMcpServer(): McpServer {
     },
   );
 
+  /* ── rodinný kalendár: týka sa ma? ───────────────────────────────────── */
+
+  server.registerTool(
+    "decide_calendar_event",
+    {
+      title: "Týka sa ma udalosť?",
+      description:
+        "For a Google Calendar event from a calendar in ask mode (family calendar; the event has id and concernsYou in get_day / get_upcoming): record whether it concerns the user. concerns=true counts the event in the user's time budget (they go too), false leaves it out and stops asking, null resets it to undecided. whole_series=true applies to every occurrence of a recurring event (pass series_id from the event). Nothing is written to Google.",
+      inputSchema: {
+        event_id: z.string().min(3).max(700),
+        concerns: z.boolean().nullable(),
+        whole_series: z.boolean().optional(),
+        series_id: z.string().min(3).max(700).nullable().optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ event_id, concerns, whole_series, series_id }) => {
+      await requireUser();
+      const result = await setCalendarEventChoice({
+        eventId: event_id,
+        seriesKey: series_id ?? null,
+        mine: concerns,
+        forSeries: whole_series === true,
+      });
+      if (!result.ok) return errorResult(result.error);
+      return jsonResult({ ok: true, event_id, concerns, wholeSeries: whole_series === true });
+    },
+  );
+
   /* ── ranný rituál ────────────────────────────────────────────────────── */
 
   server.registerTool(
@@ -791,6 +822,7 @@ export function createMcpServer(): McpServer {
             type: "text" as const,
             text:
               "Urob so mnou ranný rituál v Task manažéri. Zavolaj start_morning_ritual a zhrň mi deň: školu, porady, udalosti a písomky, čo mám naplánované a koľko voľného času zostáva. " +
+              "Keď prehľad nesie calendarToDecide (nedeľa a pondelok), prejdi so mnou udalosti rodinného kalendára na týždeň: pri každej sa spýtaj, či idem aj ja, a odpoveď ulož cez decide_calendar_event. " +
               "Potom prejdi prepadnuté úlohy a ku každej navrhni: dnes, iný deň, alebo zahodiť — a počkaj, kým rozhodnem. " +
               "Navrhni jednu prioritu dňa a po mojom súhlase ju nastav. Ak je deň preplnený, navrhni, čo presunúť. Nakoniec uzavri rituál cez finish_morning_ritual. Odpovedaj po slovensky, stručne.",
           },

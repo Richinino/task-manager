@@ -203,7 +203,12 @@ export const settingsSchema = z.object({
   calendarPrefs: z
     .record(
       z.string().min(1).max(300),
-      z.object({ show: z.boolean().optional(), budget: z.boolean().optional() }),
+      z.object({
+        show: z.boolean().optional(),
+        budget: z.boolean().optional(),
+        /** „Pýtať sa" — o každej udalosti rozhoduješ sám (rodinný kalendár). */
+        ask: z.boolean().optional(),
+      }),
     )
     .catch({}),
 

@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import { ExternalLink, Repeat, Video } from "lucide-react";
 
+import { CalendarChoice } from "@/components/calendar/calendar-choice";
 import { CalendarDot } from "@/components/calendar/calendar-dot";
 import { formatDayMonthSk } from "@/lib/dates";
 import {
   EVENT_KIND_LABEL,
   RESPONSE_LABEL,
+  budgetEligible,
+  needsCalendarChoice,
   reminderLabel,
   type CalendarEvent,
 } from "@/lib/google-calendar";
@@ -46,8 +49,48 @@ export function calendarMeta(event: CalendarEvent): string[] {
     ...(event.category !== null ? [event.category] : []),
     ...(event.tentative ? ["nepotvrdené"] : []),
     ...(!event.allDay && !event.busy ? ["voľný čas"] : []),
-    ...(!event.allDay && event.busy && !event.countsInBudget ? ["mimo rozpočtu"] : []),
+    ...askMeta(event),
+    ...(!event.allDay && event.busy && !event.countsInBudget && !event.ask ? ["mimo rozpočtu"] : []),
   ];
+}
+
+/** Stav „týka sa ma?" pod názvom — len pri kalendári „pýtať sa". */
+function askMeta(event: CalendarEvent): string[] {
+  if (!event.ask || !budgetEligible(event)) return [];
+  if (event.mine === true) return ["ideš aj ty"];
+  if (event.mine === false) return ["netýka sa ťa"];
+  return ["týka sa ťa?"];
+}
+
+/** Tlačidlá „týka sa ma?" — len tam, kde rozhodnutie mení čas dňa. */
+function choiceFor(event: CalendarEvent, compact: boolean) {
+  if (!event.ask || !budgetEligible(event)) return null;
+  return (
+    <CalendarChoice
+      eventId={event.id}
+      seriesKey={event.seriesKey}
+      mine={event.mine}
+      mineForSeries={event.mineForSeries}
+      compact={compact}
+    />
+  );
+}
+
+/** Riadok „Čas dňa" v detaile — prečo sa udalosť ráta alebo nie. */
+function budgetLine(event: CalendarEvent): string {
+  if (event.allDay) return "celodenná — do rozpočtu času sa neráta";
+  if (!event.busy) return "v Google označená ako voľný čas — neráta sa";
+  if (event.ask && budgetEligible(event)) {
+    if (event.mine === true) {
+      return event.mineForSeries
+        ? "ideš aj ty (celá séria) — ráta sa do rozpočtu dňa"
+        : "ideš aj ty — ráta sa do rozpočtu dňa";
+    }
+    if (event.mine === false) return "netýka sa ťa — neráta sa";
+    return "ešte si nepovedal, či ideš — kým nie, neráta sa";
+  }
+  if (event.countsInBudget) return "ráta sa do rozpočtu dňa";
+  return "neráta sa (kalendár nemá zapnuté „Do času dňa“)";
 }
 
 function safeLink(url: string | null): string | null {
@@ -106,13 +149,19 @@ export function CalendarEventItem({
                 <Repeat aria-label="opakuje sa" size={11} className="ml-1.5 inline align-[-1px] text-fg-subtle" />
               ) : null}
             </span>
-            <span className="min-w-0 truncate text-meta text-fg-subtle group-open:whitespace-normal">
+            <span
+              className={cn(
+                "min-w-0 truncate text-meta text-fg-subtle group-open:whitespace-normal",
+                needsCalendarChoice(event) && "text-fg-muted",
+              )}
+            >
               {meta.join(" · ")}
             </span>
           </span>
         </summary>
 
         <div className="flex flex-col gap-2 pb-2.5 pl-[1.625rem] pr-3 pt-1 text-meta">
+          {choiceFor(event, false)}
           {event.description !== null ? (
             <p className="whitespace-pre-line break-words text-body text-fg">{event.description}</p>
           ) : null}
@@ -126,15 +175,7 @@ export function CalendarEventItem({
                 {event.category !== null ? ` · farba ${event.category.toLowerCase()}` : null}
               </span>
             </DetailRow>
-            <DetailRow label="Čas dňa">
-              {event.allDay
-                ? "celodenná — do rozpočtu času sa neráta"
-                : !event.busy
-                  ? "v Google označená ako voľný čas — neráta sa"
-                  : event.countsInBudget
-                    ? "ráta sa do rozpočtu dňa"
-                    : "neráta sa (kalendár nemá zapnuté „Do času dňa“)"}
-            </DetailRow>
+            <DetailRow label="Čas dňa">{budgetLine(event)}</DetailRow>
             {event.createdBy !== null ? <DetailRow label="Pridal">{event.createdBy}</DetailRow> : null}
             {event.response !== null ? (
               <DetailRow label="Ty">{RESPONSE_LABEL[event.response]}</DetailRow>
@@ -224,6 +265,7 @@ export function CalendarEventChip({ event }: { event: CalendarEvent }) {
           </span>
         ) : null}
         <span className="break-words">{meta.join(" · ")}</span>
+        {choiceFor(event, true)}
         {event.description !== null ? (
           <span className="line-clamp-6 whitespace-pre-line break-words text-fg-muted">{event.description}</span>
         ) : null}
