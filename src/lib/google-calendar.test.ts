@@ -274,6 +274,59 @@ describe("kalendár „pýtať sa“", () => {
     expect(potvrdena?.countsInBudget).toBe(false);
   });
 
+  describe("udalosť, ktorú si zapísal ty", () => {
+    const JA = "Ja@Example.com";
+    const moja = (overrides: Partial<GoogleEvent> = {}) =>
+      toCalendarEvent(
+        timed({ id: "moja", creator: { email: "ja@example.com", displayName: "Ja" }, ...overrides }),
+        RODINA_PYTAT,
+        TZ,
+        [],
+        JA,
+      )!;
+
+    it("sa ráta sama a nepýta sa — aj keď Google nedal `self`", () => {
+      const event = moja();
+      expect(event).toMatchObject({ createdBySelf: true, createdBy: null, mine: true, mineAuto: true });
+      expect(event.countsInBudget).toBe(true);
+      expect(needsCalendarChoice(event)).toBe(false);
+
+      const [poNacitani] = applyCalendarChoices([event], new Map());
+      expect(poNacitani).toMatchObject({ mine: true, mineAuto: true, countsInBudget: true });
+    });
+
+    it("spozná sa aj podľa `self` bez e-mailu", () => {
+      const event = toCalendarEvent(timed({ creator: { self: true } }), RODINA_PYTAT, TZ)!;
+      expect(event).toMatchObject({ createdBySelf: true, mine: true, countsInBudget: true });
+    });
+
+    it("„netýka sa ma“ ju vyberie z rozpočtu, aj pre celú sériu", () => {
+      const event = moja({ recurringEventId: "krúžok" });
+      const [vyskyt] = applyCalendarChoices([event], new Map([[event.id, false]]));
+      expect(vyskyt).toMatchObject({ mine: false, mineAuto: false, countsInBudget: false });
+      const [seria] = applyCalendarChoices([event], new Map([[event.seriesKey!, false]]));
+      expect(seria).toMatchObject({ mine: false, mineForSeries: true, countsInBudget: false });
+    });
+
+    it("cudzia udalosť sa stále pýta", () => {
+      const event = moja({ creator: { email: "mama@example.com", displayName: "Mama" } });
+      expect(event).toMatchObject({ createdBySelf: false, createdBy: "Mama", mine: null, countsInBudget: false });
+      expect(needsCalendarChoice(event)).toBe(true);
+    });
+
+    it("celodenná ani voľný čas sa nerátajú ani vlastné", () => {
+      expect(moja({ transparency: "transparent" }).countsInBudget).toBe(false);
+      expect(
+        moja({ start: { date: "2026-11-23" }, end: { date: "2026-11-24" } }).countsInBudget,
+      ).toBe(false);
+    });
+
+    it("kalendár „Nič“ ju nezaráta — rozhoduje sa len pri „pýtať sa“", () => {
+      const event = toCalendarEvent(timed({ creator: { email: "ja@example.com" } }), RODINA, TZ, [], JA)!;
+      expect(event).toMatchObject({ createdBySelf: true, mine: null, countsInBudget: false });
+    });
+  });
+
   it("kalendár bez „pýtať sa“ rozhodnutia ignoruje", () => {
     const zubar = toCalendarEvent(timed(), PRIMARY, TZ)!;
     const [event] = applyCalendarChoices([zubar], new Map([[zubar.id, false]]));

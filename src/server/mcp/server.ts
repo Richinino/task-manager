@@ -740,7 +740,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Týka sa ma udalosť?",
       description:
-        "For a Google Calendar event from a calendar in ask mode (family calendar; the event has id and concernsYou in get_day / get_upcoming): record whether it concerns the user. concerns=true counts the event in the user's time budget (they go too), false leaves it out and stops asking, null resets it to undecided. whole_series=true applies to every occurrence of a recurring event (pass series_id from the event). Nothing is written to Google.",
+        "For a Google Calendar event from a calendar in ask mode (family calendar; the event has id and concernsYou in get_day / get_upcoming): record whether it concerns the user. concerns=true counts the event in the user's time budget (they go too), false leaves it out and stops asking, null resets it to undecided (for an event the user created themselves — concernsYou \"yes (you created it)\" — undecided means it counts anyway). whole_series=true applies to every occurrence of a recurring event (pass series_id from the event). Nothing is written to Google.",
       inputSchema: {
         event_id: z.string().min(3).max(700),
         concerns: z.boolean().nullable(),

@@ -150,6 +150,7 @@ async function fetchCalendarEvents(
   timeMin: Date,
   timeMax: Date,
   timeZone: string,
+  selfEmail: string | null,
 ): Promise<CalendarEvent[]> {
   const events: CalendarEvent[] = [];
   let pageToken: string | undefined;
@@ -176,7 +177,7 @@ async function fetchCalendarEvents(
     if (data === null) break;
 
     for (const item of data.items ?? []) {
-      const event = toCalendarEvent(item, calendar, timeZone, data.defaultReminders ?? []);
+      const event = toCalendarEvent(item, calendar, timeZone, data.defaultReminders ?? [], selfEmail);
       if (event !== null) events.push(event);
     }
 
@@ -206,13 +207,17 @@ export async function getCalendarEvents(
     const accessToken = await getValidAccessToken(userId);
     if (accessToken === null) return [];
 
-    const calendars = (await fetchCalendars(accessToken, settings.calendarPrefs)).filter(
-      (calendar) => calendar.show,
-    );
+    const all = await fetchCalendars(accessToken, settings.calendarPrefs);
+    /*
+      Id hlavného kalendára je tvoj e-mail. Podľa neho sa spozná, čo si do
+      rodinného kalendára zapísal ty — aj keď hlavný kalendár neukazuješ.
+    */
+    const selfEmail = all.find((calendar) => calendar.primary)?.id ?? null;
+    const calendars = all.filter((calendar) => calendar.show);
 
     const perCalendar = await Promise.all(
       calendars.map((calendar) =>
-        fetchCalendarEvents(accessToken, calendar, first.start, last.end, timeZone).catch(
+        fetchCalendarEvents(accessToken, calendar, first.start, last.end, timeZone, selfEmail).catch(
           (error: unknown) => {
             console.error("[calendar] Kalendár sa nepodarilo načítať:", error);
             return [];

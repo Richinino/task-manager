@@ -10,6 +10,11 @@ Všetky podstatné zmeny v projekte. Formát podľa
 
 ### Pribudlo
 
+- **Rodinný kalendár: čo zapíšeš ty, ráta sa samo** — udalosť, ktorú si
+  do kalendára „Pýtať sa" zapísal ty, sa do času dňa ráta bez klikania
+  a v karte „Týka sa ťa?" sa nepýta. Pod názvom má „zapísal si ty";
+  „Netýka sa ma" ju z rozpočtu vyberie. Claude ju vidí ako
+  `concernsYou: "yes (you created it)"` a `createdByYou`.
 - **Rodinný kalendár: „Týka sa ťa?"** — kalendár môže mať pri „Do času
   dňa" voľbu *Pýtať sa*. Pri každej jeho udalosti sú tlačidlá **Idem aj ja**
   (ráta sa do rozpočtu dňa) a **Netýka sa ma**, pri opakovanej aj pre celú

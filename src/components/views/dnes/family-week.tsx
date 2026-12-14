@@ -79,6 +79,8 @@ export function FamilyWeek({
                     seriesKey={event.seriesKey}
                     mine={event.mine}
                     mineForSeries={event.mineForSeries}
+                    mineAuto={event.mineAuto}
+                    createdBySelf={event.createdBySelf}
                     compact
                     className="pl-4"
                   />
