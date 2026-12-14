@@ -36,6 +36,12 @@ by ho z dňa vyhodilo. Preto má kalendár tretiu voľbu **Pýtať sa**:
 - Pri opakovanej udalosti sa dá zaškrtnúť **celá séria** („každú nedeľu
   obed"). Rozhodnutie o jednom výskyte sériu prebije.
 - Nerozhodnutá udalosť sa do času neráta a pod názvom má „týka sa ťa?".
+- **Udalosť, ktorú si zapísal ty, sa ráta sama** — keď si ju založil, ideš.
+  Nepýta sa, pod názvom má „zapísal si ty" a „Idem aj ja" je zvolené
+  samo. Keď predsa nejdeš, „Netýka sa ma" ju z rozpočtu vyberie (aj pre
+  celú sériu); ďalšie ťuknutie ju vráti späť. Autor sa spozná podľa
+  `creator` udalosti: Google v zdieľanom kalendári nedáva `self`, preto
+  sa porovnáva aj e-mail s id tvojho hlavného kalendára.
 - **V nedeľu a v pondelok** ukáže Dnes kartu **Týka sa ťa?** so všetkými
   nerozhodnutými udalosťami týchto kalendárov na najbližší týždeň
   (v nedeľu do konca budúceho týždňa). Posledným rozhodnutím karta zmizne.
@@ -86,7 +92,8 @@ Do rozpočtu dňa sa ráta udalosť, ktorá spĺňa všetky tieto podmienky:
 
 - má čas (nie je celodenná),
 - je z kalendára s „Do času dňa: Všetko", alebo z kalendára „Pýtať sa"
-  a povedal si pri nej „Idem aj ja",
+  a povedal si pri nej „Idem aj ja" — alebo si ju tam zapísal ty
+  a nepovedal si „Netýka sa ma",
 - je obsadená, teda nie je v Google označená ako „voľný",
 - nie je odmietnutá,
 - nie je to narodeniny ani pracovisko.

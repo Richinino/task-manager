@@ -136,7 +136,10 @@ export function mcpLesson(lesson: LessonRow) {
  */
 /** „Týka sa ťa?" pre model: yes / no / ask (ešte nerozhodnuté). */
 function concernsLabel(event: CalendarEvent): string {
-  if (event.mine === true) return event.mineForSeries ? "yes (whole series)" : "yes";
+  if (event.mine === true) {
+    if (event.mineAuto) return "yes (you created it)";
+    return event.mineForSeries ? "yes (whole series)" : "yes";
+  }
   if (event.mine === false) return event.mineForSeries ? "no (whole series)" : "no";
   return "ask";
 }
@@ -171,6 +174,7 @@ export function mcpEvent(event: CalendarEvent & { minutes?: number }) {
     location: event.location,
     description,
     createdBy: event.createdBy,
+    createdByYou: event.createdBySelf || null,
     attendees:
       event.attendees.length === 0
         ? null

@@ -25,6 +25,10 @@ import { pluralSk } from "./sk";
  * Pri takom kalendári sa do rozpočtu ráta len udalosť, pri ktorej si povedal
  * „idem aj ja" (`mine`). Rozhodnutie platí pre jednu udalosť alebo pre celú
  * opakovanú sériu a drží ho tabuľka `calendar_event_choices`.
+ *
+ * Udalosť, ktorú si do kalendára „pýtať sa" **zapísal ty**, sa ráta sama —
+ * keď si ju založil, ideš. Netreba pri nej nič klikať a nepýta sa; ak predsa
+ * nejdeš, „netýka sa ma" ju z rozpočtu vyberie.
  */
 
 /** Druh udalosti podľa Google (`eventType`). */
@@ -129,6 +133,11 @@ export interface CalendarEvent {
   mine: boolean | null;
   /** Rozhodnutie platí pre celú opakovanú sériu, nie len pre tento výskyt. */
   mineForSeries: boolean;
+  /**
+   * `mine` je `true` len preto, že udalosť si založil ty — nikto na ňu
+   * neklikol. Výslovné rozhodnutie (aj „netýka sa ma") ho prebije.
+   */
+  mineAuto: boolean;
   /** Kľúč série pre rozhodnutie „celá séria"; `null` pri neopakovanej. */
   seriesKey: string | null;
   /** Ešte nepotvrdená: predbežná udalosť alebo pozvánka bez jasného „áno". */
@@ -144,6 +153,8 @@ export interface CalendarEvent {
   meetLink: string | null;
   /** Kto udalosť založil, keď to nie si ty. */
   createdBy: string | null;
+  /** Udalosť si do kalendára zapísal ty. */
+  createdBySelf: boolean;
   attendees: CalendarAttendee[];
   recurring: boolean;
   /** Pripomienky — koľko minút vopred, zoradené od najskoršej. */
@@ -218,8 +229,20 @@ const MAX_ATTENDEES = 30;
 /** Popis dlhší než toto sa skráti. */
 const MAX_DESCRIPTION = 2000;
 
-function person(p: GooglePerson | undefined): string | null {
-  if (p === undefined || p.self === true) return null;
+/**
+ * Si to ty? Google dáva `self` len vtedy, keď osoba zodpovedá kalendáru,
+ * v ktorom je táto kópia udalosti — v zdieľanom rodinnom kalendári teda nie.
+ * Preto sa porovnáva aj e-mail s tvojím (id hlavného kalendára).
+ */
+export function isSelf(p: GooglePerson | undefined, selfEmail: string | null): boolean {
+  if (p === undefined) return false;
+  if (p.self === true) return true;
+  const email = p.email?.trim().toLowerCase();
+  return email !== undefined && email !== "" && selfEmail !== null && email === selfEmail.trim().toLowerCase();
+}
+
+function person(p: GooglePerson | undefined, selfEmail: string | null): string | null {
+  if (p === undefined || isSelf(p, selfEmail)) return null;
   return p.displayName?.trim() || p.email?.trim() || null;
 }
 
@@ -307,12 +330,16 @@ export function declinedBySelf(event: GoogleEvent): boolean {
 /**
  * Jedna udalosť z Google do tvaru appky. `null` pre zrušenú, odmietnutú
  * alebo pokazenú udalosť — tie appka neukazuje.
+ *
+ * `selfEmail` je tvoj e-mail (id hlavného kalendára) — podľa neho appka
+ * spozná udalosti, ktoré si do zdieľaného kalendára zapísal ty.
  */
 export function toCalendarEvent(
   event: GoogleEvent,
   calendar: CalendarSource,
   timeZone: string,
   defaultReminders: readonly GoogleReminder[] = [],
+  selfEmail: string | null = null,
 ): CalendarEvent | null {
   if (event.id === undefined || event.status === "cancelled" || declinedBySelf(event)) {
     return null;
@@ -362,8 +389,13 @@ export function toCalendarEvent(
 
   const busy = event.transparency !== "transparent";
   const eligible = budgetEligible({ busy, allDay, kind });
-  // Pri „pýtať sa" sa ráta až po rozhodnutí — doplní ho `applyCalendarChoices`.
-  const countsInBudget = !calendar.ask && calendar.budget && eligible;
+  const createdBySelf = isSelf(event.creator, selfEmail);
+  /*
+    Pri „pýtať sa" sa ráta až po rozhodnutí — doplní ho `applyCalendarChoices`.
+    Vlastná udalosť sa ráta hneď: kto ju zapísal, ten ide.
+  */
+  const mineAuto = calendar.ask && createdBySelf;
+  const countsInBudget = calendar.ask ? mineAuto && eligible : calendar.budget && eligible;
 
   return {
     id: `${calendar.id}:${event.id}`,
@@ -383,8 +415,9 @@ export function toCalendarEvent(
     busy,
     countsInBudget,
     ask: calendar.ask,
-    mine: null,
+    mine: mineAuto ? true : null,
     mineForSeries: false,
+    mineAuto,
     seriesKey:
       event.recurringEventId !== undefined ? `${calendar.id}:series:${event.recurringEventId}` : null,
     tentative: event.status === "tentative" || response === "tentative" || response === "needsAction",
@@ -393,7 +426,8 @@ export function toCalendarEvent(
     description: plainDescription(event.description),
     link: event.htmlLink ?? null,
     meetLink: meetLinkOf(event),
-    createdBy: person(event.creator),
+    createdBy: person(event.creator, selfEmail),
+    createdBySelf,
     attendees: (event.attendees ?? []).slice(0, MAX_ATTENDEES).map((attendee) => ({
       name: attendee.displayName?.trim() || attendee.email?.trim() || "?",
       response:
@@ -422,7 +456,8 @@ export function budgetEligible(event: Pick<CalendarEvent, "busy" | "allDay" | "k
  *
  * `choices` je mapa kľúč → idem aj ja. Kľúčom je id udalosti (jeden výskyt)
  * alebo `seriesKey` (celá séria). Rozhodnutie o výskyte vyhráva nad sériou:
- * „každú nedeľu obed idem, ale túto nie".
+ * „každú nedeľu obed idem, ale túto nie". Bez rozhodnutia platí, že
+ * udalosť, ktorú si zapísal ty, sa ťa týka.
  */
 export function applyCalendarChoices<T extends CalendarEvent>(
   events: readonly T[],
@@ -432,11 +467,14 @@ export function applyCalendarChoices<T extends CalendarEvent>(
     if (!event.ask) return event;
     const own = choices.get(event.id);
     const series = event.seriesKey === null ? undefined : choices.get(event.seriesKey);
-    const mine = own ?? series ?? null;
+    const decided = own ?? series;
+    const mineAuto = decided === undefined && event.createdBySelf;
+    const mine = decided ?? (mineAuto ? true : null);
     return {
       ...event,
       mine,
       mineForSeries: own === undefined && series !== undefined,
+      mineAuto,
       countsInBudget: mine === true && budgetEligible(event),
     };
   });

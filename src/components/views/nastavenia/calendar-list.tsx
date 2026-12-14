@@ -59,7 +59,8 @@ export function CalendarList({ calendars }: { calendars: readonly CalendarListRo
         dňa</strong> — ich čas sa odráta z rozpočtu dňa. Rodinný či zdieľaný kalendár býva plný
         cudzích termínov, preto sa do času predvolene ráta len hlavný.{" "}
         <strong className="font-medium text-fg-muted">Pýtať sa</strong> — pri každej udalosti
-        povieš, či ideš aj ty; v nedeľu a v pondelok ti Dnes ukáže celý týždeň na odkliknutie.
+        povieš, či ideš aj ty; v nedeľu a v pondelok ti Dnes ukáže celý týždeň na odkliknutie. Čo
+        si do neho zapísal ty, sa ráta samo.
       </p>
       <ul className="flex flex-col divide-y divide-border rounded border border-border">
         {calendars.map((calendar) => (

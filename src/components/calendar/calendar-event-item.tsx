@@ -57,7 +57,7 @@ export function calendarMeta(event: CalendarEvent): string[] {
 /** Stav „týka sa ma?" pod názvom — len pri kalendári „pýtať sa". */
 function askMeta(event: CalendarEvent): string[] {
   if (!event.ask || !budgetEligible(event)) return [];
-  if (event.mine === true) return ["ideš aj ty"];
+  if (event.mine === true) return [event.mineAuto ? "zapísal si ty" : "ideš aj ty"];
   if (event.mine === false) return ["netýka sa ťa"];
   return ["týka sa ťa?"];
 }
@@ -71,6 +71,8 @@ function choiceFor(event: CalendarEvent, compact: boolean) {
       seriesKey={event.seriesKey}
       mine={event.mine}
       mineForSeries={event.mineForSeries}
+      mineAuto={event.mineAuto}
+      createdBySelf={event.createdBySelf}
       compact={compact}
     />
   );
@@ -82,6 +84,7 @@ function budgetLine(event: CalendarEvent): string {
   if (!event.busy) return "v Google označená ako voľný čas — neráta sa";
   if (event.ask && budgetEligible(event)) {
     if (event.mine === true) {
+      if (event.mineAuto) return "zapísal si ju ty — ráta sa do rozpočtu dňa sama";
       return event.mineForSeries
         ? "ideš aj ty (celá séria) — ráta sa do rozpočtu dňa"
         : "ideš aj ty — ráta sa do rozpočtu dňa";
